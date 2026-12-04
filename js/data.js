@@ -1,49 +1,145 @@
-/* Exercise catalogue + strength standards.
+/* Tiers, muscle groups and the exercise catalogue.
  *
- * Standards are 1RM / bodyweight ratios, one per tier (7 tiers).
- * They're adapted from widely published barbell strength standards
- * (beginner → world-class), stretched across seven tiers.
- * `f` is the multiplier applied for female lifters.
+ * Ranks are percentile-based (8 tiers: Rookie → Bronze → Silver → Gold → Diamond → Elite → Legend → Mythic): "stronger than X% of lifters" at your bodyweight and sex,
+ * using the Strength Level standards in standards.js. Each tier (except Mythic) has three
+ * divisions — III → II → I — so there's always a next step in sight.
  */
 window.CG_DATA = (() => {
+  // `from` = percentile floor. Experience notes follow Strength Level's level descriptions.
   const TIERS = [
-    { name: 'Rookie',    color: '#9aa4b2', glyph: 'I',   blurb: 'You showed up. That already beats most people.' },
-    { name: 'Contender', color: '#d08a4c', glyph: 'II',  blurb: 'The basics are locked in. Momentum is building.' },
-    { name: 'Warrior',   color: '#c9d3e0', glyph: 'III', blurb: 'Stronger than most people who walk into a gym.' },
-    { name: 'Champion',  color: '#f5c542', glyph: 'IV',  blurb: 'Years of consistent work show. People notice.' },
-    { name: 'Elite',     color: '#37d6c8', glyph: 'V',   blurb: 'Competitive-level strength. Rare air.' },
-    { name: 'Legend',    color: '#a98bff', glyph: 'VI',  blurb: 'Top-percentile strength. Stories get told.' },
-    { name: 'Mythic',    color: '#ff4d6d', glyph: 'VII', blurb: 'World-class. Rarer than unicorns.' },
+    // Matte iron: you're on the ladder. Then real metals, then the prestige tiers.
+    { id: 'rookie',  ink: '#52525b', name: 'Rookie',  from: 0,    color: '#8b8f98', c2: '#3f4249', blurb: 'Learning the movements. The fastest gains of your life are right ahead.', exp: 'First months of training' },
+    { id: 'bronze',  ink: '#9a4b17', name: 'Bronze',  from: 20,   color: '#d4884a', c2: '#7a3f17', blurb: 'A real foundation. Stronger than 1 in 5 people who lift.', exp: 'Typical after ~6–12 months' },
+    { id: 'silver',  ink: '#475569', name: 'Silver',  from: 33.3, color: '#dfe5ee', c2: '#7d8798', blurb: 'Solid, consistent strength. You\'re pulling away from beginners.', exp: 'Typical after ~1–2 years' },
+    { id: 'gold',    ink: '#a16207', name: 'Gold',    from: 46.7, color: '#ffd25e', c2: '#a86f0c', blurb: 'Stronger than the average gym-goer. That takes real work.', exp: 'Typical after ~2–3 years' },
+    { id: 'diamond', ink: '#0369a1', name: 'Diamond', from: 60,   color: '#8fd8ff', c2: '#1f6fa8', blurb: 'Stronger than most people who lift. People notice.', exp: 'Typical after ~3–5 years' },
+    { id: 'elite',   ink: '#047857', name: 'Elite',   from: 80,   color: '#4ee6b0', c2: '#0b7a58', blurb: 'Top 20% of lifters. Years of dedicated, smart training.', exp: 'Typical after 5+ years' },
+    { id: 'legend',  ink: '#6d28d9', name: 'Legend',  from: 90,   color: '#b49bff', c2: '#5a3fc4', blurb: 'Top 10%. This is competitive-level strength.', exp: 'Competitive lifters' },
+    { id: 'mythic',  ink: '#be123c', name: 'Mythic',  from: 97,   color: '#ff5a7a', c2: '#a1123a', blurb: 'Top 3% of lifters. Genuinely rare air.', exp: 'Top competitors' },
   ];
-  const UNRANKED = { name: 'Unranked', color: '#5b6472', glyph: '·', blurb: 'Log a lift to get ranked.' };
 
+  const CATEGORIES = [
+    { id: 'chest',     name: 'Chest',     weight: 1 },
+    { id: 'shoulders', name: 'Shoulders', weight: 1 },
+    { id: 'back',      name: 'Back',      weight: 1 },
+    { id: 'legs',      name: 'Legs',      weight: 1 },
+    { id: 'hinge',     name: 'Posterior', weight: 1, long: 'Glutes & hamstrings' },
+    { id: 'arms',      name: 'Arms',      weight: 0.5 },
+  ];
+
+  // kind: 'load' (barbell/machine 1RM), 'db' (per dumbbell), 'bw' (bodyweight reps; weight = added load).
   const EXERCISES = [
-    // Ranked lifts — the big five.
-    { id: 'bench',    name: 'Bench Press',    group: 'Ranked lifts', ranked: true, short: 'Bench',
-      std: [0.50, 0.75, 1.00, 1.25, 1.50, 1.75, 2.00], f: 0.62 },
-    { id: 'squat',    name: 'Back Squat',     group: 'Ranked lifts', ranked: true, short: 'Squat',
-      std: [0.75, 1.00, 1.25, 1.50, 1.75, 2.25, 2.75], f: 0.76 },
-    { id: 'deadlift', name: 'Deadlift',       group: 'Ranked lifts', ranked: true, short: 'Deadlift',
-      std: [1.00, 1.25, 1.50, 1.75, 2.25, 2.75, 3.00], f: 0.78 },
-    { id: 'ohp',      name: 'Overhead Press', group: 'Ranked lifts', ranked: true, short: 'OHP',
-      std: [0.35, 0.50, 0.65, 0.80, 1.00, 1.15, 1.30], f: 0.62 },
-    { id: 'row',      name: 'Barbell Row',    group: 'Ranked lifts', ranked: true, short: 'Row',
-      std: [0.50, 0.65, 0.85, 1.00, 1.25, 1.50, 1.75], f: 0.66 },
+    { id: 'bench',      name: 'Bench Press',              short: 'Bench',       cat: 'chest',     kind: 'load', std: 'bench', star: true, aka: ['flat bench', 'barbell bench'] },
+    { id: 'incline',    name: 'Incline Bench Press',      short: 'Incline',     cat: 'chest',     kind: 'load', std: 'incline', aka: ['incline barbell'] },
+    { id: 'dbbench',    name: 'Dumbbell Bench Press',     short: 'DB Bench',    cat: 'chest',     kind: 'db',   std: 'dbbench', aka: ['db bench', 'dumbbell press'] },
+    { id: 'inclinedb',  name: 'Incline Dumbbell Press',   short: 'Incline DB',  cat: 'chest',     kind: 'db',   std: 'inclinedb', aka: ['incline db'] },
+    { id: 'dip',        name: 'Dip',                      short: 'Dip',         cat: 'chest',     kind: 'bw',   std: 'dip', aka: ['dips', 'chest dip', 'tricep dip'] },
+    { id: 'chestpress', name: 'Machine Chest Press',      short: 'Chest Press', cat: 'chest',     kind: 'load', std: 'chestpress', aka: ['chest press', 'hammer strength press'] },
+    { id: 'pecdeck',    name: 'Pec Deck',                 short: 'Pec Deck',    cat: 'chest',     kind: 'load', std: 'pecdeck', aka: ['machine fly', 'chest fly machine', 'butterfly'] },
+    { id: 'closegrip',  name: 'Close-Grip Bench Press',   short: 'CGBP',        cat: 'chest',     kind: 'load', std: 'closegrip', aka: ['close grip bench', 'cgbp'] },
+    { id: 'cablefly',   name: 'Cable Fly',                short: 'Cable Fly',   cat: 'chest',     kind: 'load', std: 'cablefly', aka: ['cable crossover', 'chest fly', 'cable flye'] },
+    { id: 'decline', name: 'Decline Bench Press', short: 'Decline', cat: 'chest', kind: 'load', std: 'decline', aka: ['decline barbell press', 'decline press'] },
+    { id: 'smithbench', name: 'Smith Machine Bench Press', short: 'Smith Bench', cat: 'chest', kind: 'load', std: 'smithbench', aka: ['smith bench', 'smith press'] },
+    { id: 'declinedb', name: 'Decline Dumbbell Press', short: 'Decline DB', cat: 'chest', kind: 'db', std: 'declinedb', aka: ['decline db press'] },
+    { id: 'dbfly', name: 'Dumbbell Fly', short: 'DB Fly', cat: 'chest', kind: 'db', std: 'dbfly', aka: ['flat fly', 'dumbbell flye', 'chest fly dumbbell'] },
+    { id: 'inclinefly', name: 'Incline Dumbbell Fly', short: 'Incline Fly', cat: 'chest', kind: 'db', std: 'inclinefly', aka: ['incline fly', 'incline flye'] },
+    { id: 'floorpress', name: 'Floor Press', short: 'Floor Press', cat: 'chest', kind: 'load', std: 'floorpress', aka: ['barbell floor press'] },
+    { id: 'dbpullover', name: 'Dumbbell Pullover', short: 'Pullover', cat: 'chest', kind: 'load', std: 'dbpullover', aka: ['pullover', 'db pullover'] },
 
-    // Accessories — tracked, charted, not ranked.
-    { id: 'incline',   name: 'Incline Bench Press',   group: 'Push' },
-    { id: 'dbbench',   name: 'Dumbbell Bench Press',  group: 'Push' },
-    { id: 'dip',       name: 'Weighted Dip',          group: 'Push' },
-    { id: 'dbpress',   name: 'Dumbbell Shoulder Press', group: 'Push' },
-    { id: 'pullup',    name: 'Weighted Pull-up',      group: 'Pull' },
-    { id: 'pulldown',  name: 'Lat Pulldown',          group: 'Pull' },
-    { id: 'cablerow',  name: 'Seated Cable Row',      group: 'Pull' },
-    { id: 'curl',      name: 'Barbell Curl',          group: 'Pull' },
-    { id: 'frontsquat',name: 'Front Squat',           group: 'Legs' },
-    { id: 'rdl',       name: 'Romanian Deadlift',     group: 'Legs' },
-    { id: 'legpress',  name: 'Leg Press',             group: 'Legs' },
-    { id: 'hipthrust', name: 'Hip Thrust',            group: 'Legs' },
+    { id: 'ohp',        name: 'Overhead Press',           short: 'OHP',         cat: 'shoulders', kind: 'load', std: 'ohp', star: true, aka: ['military press', 'shoulder press', 'standing press', 'barbell press'] },
+    { id: 'dbpress',    name: 'Dumbbell Shoulder Press',  short: 'DB Press',    cat: 'shoulders', kind: 'db',   std: 'dbpress', aka: ['db shoulder press', 'seated dumbbell press'] },
+    { id: 'arnold',     name: 'Arnold Press',             short: 'Arnold',      cat: 'shoulders', kind: 'db',   std: 'arnold' },
+    { id: 'lateral',    name: 'Lateral Raise',            short: 'Lat Raise',   cat: 'shoulders', kind: 'db',   std: 'lateral', aka: ['side raise', 'side lateral raise', 'dumbbell lateral raise'] },
+    { id: 'machinepress', name: 'Machine Shoulder Press', short: 'Machine OHP', cat: 'shoulders', kind: 'load', std: 'machinepress', aka: ['shoulder press machine', 'machine overhead press'] },
+    { id: 'seatedohp', name: 'Seated Barbell Shoulder Press', short: 'Seated OHP', cat: 'shoulders', kind: 'load', std: 'seatedohp', aka: ['seated military press', 'seated overhead press'] },
+    { id: 'pushpress', name: 'Push Press', short: 'Push Press', cat: 'shoulders', kind: 'load', std: 'pushpress' },
+    { id: 'btnpress', name: 'Behind the Neck Press', short: 'BTN Press', cat: 'shoulders', kind: 'load', std: 'btnpress', aka: ['btn press'] },
+    { id: 'landminepress', name: 'Landmine Press', short: 'Landmine', cat: 'shoulders', kind: 'load', std: 'landminepress', aka: ['landmine shoulder press'] },
+    { id: 'frontraise', name: 'Dumbbell Front Raise', short: 'Front Raise', cat: 'shoulders', kind: 'db', std: 'frontraise', aka: ['front raise', 'front delt raise', 'db front raise'] },
+    { id: 'bbfrontraise', name: 'Barbell Front Raise', short: 'BB Front Raise', cat: 'shoulders', kind: 'load', std: 'bbfrontraise', aka: ['plate front raise'] },
+    { id: 'machinelateral', name: 'Machine Lateral Raise', short: 'Mach Lateral', cat: 'shoulders', kind: 'load', std: 'machinelateral', aka: ['lateral raise machine', 'side raise machine', 'machine side raise'] },
+    { id: 'cablelateral', name: 'Cable Lateral Raise', short: 'Cable Lateral', cat: 'shoulders', kind: 'load', std: 'cablelateral', aka: ['cable side raise', 'single arm cable lateral'] },
+    { id: 'uprightrow', name: 'Upright Row', short: 'Upright Row', cat: 'shoulders', kind: 'load', std: 'uprightrow', aka: ['barbell upright row', 'ez bar upright row'] },
+    { id: 'facepull', name: 'Face Pull', short: 'Face Pull', cat: 'shoulders', kind: 'load', std: 'facepull', aka: ['rope face pull', 'cable face pull'] },
+    { id: 'reversefly', name: 'Dumbbell Reverse Fly', short: 'Reverse Fly', cat: 'shoulders', kind: 'db', std: 'reversefly', aka: ['rear delt fly', 'rear delt raise', 'bent over reverse fly'] },
+    { id: 'machinereversefly', name: 'Reverse Pec Deck', short: 'Rev Pec Deck', cat: 'shoulders', kind: 'load', std: 'machinereversefly', aka: ['rear delt machine', 'machine reverse fly', 'reverse fly machine'] },
+    { id: 'cablereversefly', name: 'Cable Reverse Fly', short: 'Cable Rear Fly', cat: 'shoulders', kind: 'load', std: 'cablereversefly', aka: ['cable rear delt fly', 'cable rear delt'] },
+
+    { id: 'row',        name: 'Barbell Row',              short: 'Row',         cat: 'back',      kind: 'load', std: 'row', star: true, aka: ['bent over row', 'barbell bent over row', 'pendlay row'] },
+    { id: 'pullup',     name: 'Pull-up',                  short: 'Pull-up',     cat: 'back',      kind: 'bw',   std: 'pullup', aka: ['pullups', 'pull ups'] },
+    { id: 'chinup',     name: 'Chin-up',                  short: 'Chin-up',     cat: 'back',      kind: 'bw',   std: 'chinup', aka: ['chinups', 'chin ups'] },
+    { id: 'pulldown',   name: 'Lat Pulldown',             short: 'Pulldown',    cat: 'back',      kind: 'load', std: 'pulldown', aka: ['lat pull', 'pull down'] },
+    { id: 'cablerow',   name: 'Seated Cable Row',         short: 'Cable Row',   cat: 'back',      kind: 'load', std: 'cablerow', aka: ['cable row', 'seated row', 'low row'] },
+    { id: 'dbrow',      name: 'Dumbbell Row',             short: 'DB Row',      cat: 'back',      kind: 'db',   std: 'dbrow', aka: ['one arm row', 'single arm row', 'db row'] },
+
+    { id: 'tbarrow',    name: 'T-Bar Row',                short: 'T-Bar Row',   cat: 'back',      kind: 'load', std: 'tbarrow', aka: ['tbar row', 'landmine row'] },
+    { id: 'shrug',      name: 'Barbell Shrug',            short: 'Shrug',       cat: 'back',      kind: 'load', std: 'shrug', aka: ['shrugs', 'trap shrug'] },
+    { id: 'machinerow', name: 'Machine Row', short: 'Machine Row', cat: 'back', kind: 'load', std: 'machinerow', aka: ['seated machine row', 'hammer strength row'] },
+    { id: 'chestsupported', name: 'Chest-Supported Dumbbell Row', short: 'CS DB Row', cat: 'back', kind: 'db', std: 'chestsupported', aka: ['incline dumbbell row', 'seal row dumbbell', 'chest supported row'] },
+    { id: 'pendlay', name: 'Pendlay Row', short: 'Pendlay', cat: 'back', kind: 'load', std: 'pendlay' },
+    { id: 'closepulldown', name: 'Close-Grip Lat Pulldown', short: 'CG Pulldown', cat: 'back', kind: 'load', std: 'closepulldown', aka: ['v bar pulldown', 'neutral grip pulldown'] },
+    { id: 'revpulldown', name: 'Reverse-Grip Lat Pulldown', short: 'RG Pulldown', cat: 'back', kind: 'load', std: 'revpulldown', aka: ['underhand pulldown', 'supinated pulldown'] },
+    { id: 'straightarm', name: 'Straight-Arm Pulldown', short: 'SA Pulldown', cat: 'back', kind: 'load', std: 'straightarm', aka: ['straight arm pushdown', 'lat pushdown', 'cable pullover'] },
+    { id: 'meadows', name: 'Meadows Row', short: 'Meadows', cat: 'back', kind: 'load', std: 'meadows', aka: ['landmine one arm row'] },
+    { id: 'dbshrug', name: 'Dumbbell Shrug', short: 'DB Shrug', cat: 'back', kind: 'db', std: 'dbshrug', aka: ['db shrug'] },
+    { id: 'rackpull', name: 'Rack Pull', short: 'Rack Pull', cat: 'back', kind: 'load', std: 'rackpull', aka: ['block pull'] },
+
+    { id: 'squat',      name: 'Back Squat',               short: 'Squat',       cat: 'legs',      kind: 'load', std: 'squat', star: true, aka: ['squat', 'barbell squat'] },
+    { id: 'frontsquat', name: 'Front Squat',              short: 'Front Squat', cat: 'legs',      kind: 'load', std: 'frontsquat' },
+    { id: 'legpress',   name: 'Leg Press',                short: 'Leg Press',   cat: 'legs',      kind: 'load', std: 'legpress', aka: ['leg press machine'] },
+    { id: 'hacksquat',  name: 'Hack Squat',               short: 'Hack Squat',  cat: 'legs',      kind: 'load', std: 'hacksquat', aka: ['machine hack squat'] },
+    { id: 'smithsquat', name: 'Smith Machine Squat',      short: 'Smith Squat', cat: 'legs',      kind: 'load', std: 'smithsquat', aka: ['smith squat'] },
+    { id: 'goblet',     name: 'Goblet Squat',             short: 'Goblet',      cat: 'legs',      kind: 'load', std: 'goblet', aka: ['dumbbell squat', 'kettlebell squat'] },
+    { id: 'bulgarian',  name: 'Bulgarian Split Squat',    short: 'Bulgarian',   cat: 'legs',      kind: 'db',   std: 'bulgarian', aka: ['split squat', 'bss'] },
+    { id: 'legext',     name: 'Leg Extension',            short: 'Leg Ext',     cat: 'legs',      kind: 'load', std: 'legext', aka: ['quad extension', 'knee extension'] },
+    { id: 'calf',       name: 'Calf Raise (Machine)',     short: 'Calves',      cat: 'legs',      kind: 'load', std: 'calf', aka: ['calf raise', 'standing calf raise', 'calves'] },
+    { id: 'hlegpress', name: 'Horizontal Leg Press', short: 'Seated Leg Press', cat: 'legs', kind: 'load', std: 'hlegpress', aka: ['seated leg press', 'horizontal leg press'] },
+    { id: 'beltsquat', name: 'Belt Squat', short: 'Belt Squat', cat: 'legs', kind: 'load', std: 'beltsquat' },
+    { id: 'boxsquat', name: 'Box Squat', short: 'Box Squat', cat: 'legs', kind: 'load', std: 'boxsquat' },
+    { id: 'dblunge', name: 'Dumbbell Lunge', short: 'DB Lunge', cat: 'legs', kind: 'db', std: 'dblunge', aka: ['lunges', 'walking lunge dumbbell'] },
+    { id: 'bblunge', name: 'Barbell Lunge', short: 'BB Lunge', cat: 'legs', kind: 'load', std: 'bblunge', aka: ['barbell walking lunge'] },
+    { id: 'seatedcalf', name: 'Seated Calf Raise', short: 'Seated Calf', cat: 'legs', kind: 'load', std: 'seatedcalf', aka: ['soleus raise'] },
+    { id: 'adduction', name: 'Hip Adduction', short: 'Adductor', cat: 'legs', kind: 'load', std: 'adduction', aka: ['adductor machine', 'inner thigh machine'] },
+
+    { id: 'deadlift',   name: 'Deadlift',                 short: 'Deadlift',    cat: 'hinge',     kind: 'load', std: 'deadlift', star: true, aka: ['conventional deadlift', 'barbell deadlift'] },
+    { id: 'rdl',        name: 'Romanian Deadlift',        short: 'RDL',         cat: 'hinge',     kind: 'load', std: 'rdl', aka: ['rdl', 'romanian', 'barbell rdl'] },
+    { id: 'hipthrust',  name: 'Hip Thrust',               short: 'Hip Thrust',  cat: 'hinge',     kind: 'load', std: 'hipthrust', aka: ['barbell hip thrust', 'glute thrust'] },
+    { id: 'sumo',       name: 'Sumo Deadlift',            short: 'Sumo',        cat: 'hinge',     kind: 'load', std: 'sumo', aka: ['sumo'] },
+    { id: 'trapbar',    name: 'Trap Bar Deadlift',        short: 'Trap Bar',    cat: 'hinge',     kind: 'load', std: 'trapbar', aka: ['hex bar deadlift', 'hex bar'] },
+    { id: 'lyingcurl',  name: 'Lying Leg Curl',           short: 'Lying Curl',  cat: 'hinge',     kind: 'load', std: 'lyingcurl', aka: ['hamstring curl', 'leg curl', 'prone leg curl'] },
+    { id: 'legcurl',    name: 'Seated Leg Curl',          short: 'Leg Curl',    cat: 'hinge',     kind: 'load', std: 'legcurl', aka: ['hamstring curl', 'leg curl', 'seated hamstring curl'] },
+    { id: 'abduction', name: 'Hip Abduction', short: 'Abductor', cat: 'hinge', kind: 'load', std: 'abduction', aka: ['abductor machine', 'outer thigh machine', 'glute abduction'] },
+    { id: 'stiffleg', name: 'Stiff-Leg Deadlift', short: 'SLDL', cat: 'hinge', kind: 'load', std: 'stiffleg', aka: ['stiff leg deadlift', 'stiff legged deadlift', 'sldl'] },
+    { id: 'dbrdl', name: 'Dumbbell Romanian Deadlift', short: 'DB RDL', cat: 'hinge', kind: 'db', std: 'dbrdl', aka: ['db rdl', 'dumbbell rdl'] },
+    { id: 'goodmorning', name: 'Good Morning', short: 'Good Morning', cat: 'hinge', kind: 'load', std: 'goodmorning', aka: ['barbell good morning'] },
+    { id: 'glutebridge', name: 'Barbell Glute Bridge', short: 'Glute Bridge', cat: 'hinge', kind: 'load', std: 'glutebridge', aka: ['glute bridge'] },
+    { id: 'pullthrough', name: 'Cable Pull-Through', short: 'Pull-Through', cat: 'hinge', kind: 'load', std: 'pullthrough', aka: ['pull through'] },
+    { id: 'standingcurl', name: 'Standing Leg Curl', short: 'Standing Curl', cat: 'hinge', kind: 'load', std: 'standingcurl', aka: ['single leg curl'] },
+    { id: 'glutekick', name: 'Glute Kickback', short: 'Glute Kick', cat: 'hinge', kind: 'load', std: 'glutekick', aka: ['glute kickback machine', 'cable glute kickback'] },
+
+    { id: 'curl',       name: 'Barbell Curl',             short: 'Curl',        cat: 'arms',      kind: 'load', std: 'curl', aka: ['bicep curl', 'biceps curl', 'straight bar curl'] },
+    { id: 'dbcurl',     name: 'Dumbbell Curl',            short: 'DB Curl',     cat: 'arms',      kind: 'db',   std: 'dbcurl', aka: ['bicep curl', 'db curl'] },
+    { id: 'pushdown',   name: 'Tricep Pushdown',          short: 'Pushdown',    cat: 'arms',      kind: 'load', std: 'pushdown', aka: ['tricep pushdown', 'cable pushdown', 'bar pushdown', 'v bar pushdown'] },
+    { id: 'hammercurl', name: 'Hammer Curl',              short: 'Hammer',      cat: 'arms',      kind: 'db',   std: 'hammercurl' },
+    { id: 'preacher',   name: 'Preacher Curl',            short: 'Preacher',    cat: 'arms',      kind: 'load', std: 'preacher', aka: ['ez preacher curl', 'scott curl'] },
+    { id: 'skullcrusher', name: 'Skull Crusher',          short: 'Skulls',      cat: 'arms',      kind: 'load', std: 'skullcrusher', aka: ['lying tricep extension', 'french press', 'ez bar extension'] },
+    { id: 'ezcurl', name: 'EZ Bar Curl', short: 'EZ Curl', cat: 'arms', kind: 'load', std: 'ezcurl', aka: ['ez bar curl', 'ez curl'] },
+    { id: 'cablecurl', name: 'Cable Bicep Curl', short: 'Cable Curl', cat: 'arms', kind: 'load', std: 'cablecurl', aka: ['cable curl'] },
+    { id: 'machinecurl', name: 'Machine Bicep Curl', short: 'Machine Curl', cat: 'arms', kind: 'load', std: 'machinecurl', aka: ['bicep curl machine', 'machine preacher curl'] },
+    { id: 'inclinecurl', name: 'Incline Dumbbell Curl', short: 'Incline Curl', cat: 'arms', kind: 'db', std: 'inclinecurl', aka: ['incline curl'] },
+    { id: 'conccurl', name: 'Concentration Curl', short: 'Conc Curl', cat: 'arms', kind: 'db', std: 'conccurl', aka: ['concentration curl'] },
+    { id: 'spidercurl', name: 'Spider Curl', short: 'Spider Curl', cat: 'arms', kind: 'load', std: 'spidercurl' },
+    { id: 'reversecurl', name: 'Reverse Barbell Curl', short: 'Reverse Curl', cat: 'arms', kind: 'load', std: 'reversecurl', aka: ['reverse curl', 'reverse grip curl'] },
+    { id: 'cablehammer', name: 'Cable Hammer Curl', short: 'Cable Hammer', cat: 'arms', kind: 'load', std: 'cablehammer', aka: ['rope hammer curl', 'rope curl'] },
+    { id: 'ropepushdown', name: 'Tricep Rope Pushdown', short: 'Rope Pushdown', cat: 'arms', kind: 'load', std: 'ropepushdown', aka: ['rope pushdown', 'rope tricep pushdown'] },
+    { id: 'overheadcable', name: 'Cable Overhead Tricep Extension', short: 'OH Cable Ext', cat: 'arms', kind: 'load', std: 'overheadcable', aka: ['overhead tricep extension', 'rope overhead extension'] },
+    { id: 'dbtriext', name: 'Dumbbell Overhead Tricep Extension', short: 'DB OH Ext', cat: 'arms', kind: 'load', std: 'dbtriext', aka: ['overhead dumbbell extension', 'single dumbbell tricep extension'] },
+    { id: 'kickback', name: 'Dumbbell Tricep Kickback', short: 'Kickback', cat: 'arms', kind: 'db', std: 'kickback', aka: ['tricep kickback'] },
+    { id: 'machinetri', name: 'Machine Tricep Extension', short: 'Machine Tri', cat: 'arms', kind: 'load', std: 'machinetri', aka: ['tricep extension machine'] },
+    { id: 'dipmachine', name: 'Seated Dip Machine', short: 'Dip Machine', cat: 'arms', kind: 'load', std: 'dipmachine', aka: ['assisted dip machine', 'machine dip'] },
+    { id: 'jmpress', name: 'JM Press', short: 'JM Press', cat: 'arms', kind: 'load', std: 'jmpress' },
+    { id: 'wristcurl', name: 'Wrist Curl', short: 'Wrist Curl', cat: 'arms', kind: 'load', std: 'wristcurl', aka: ['barbell wrist curl', 'forearm curl'] },
   ];
 
-  return { TIERS, UNRANKED, EXERCISES };
+  return { TIERS, CATEGORIES, EXERCISES };
 })();
