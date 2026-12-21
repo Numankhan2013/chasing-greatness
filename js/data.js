@@ -30,7 +30,7 @@ window.CG_DATA = (() => {
   // kind: 'load' (barbell/machine 1RM), 'db' (per dumbbell), 'bw' (bodyweight reps; weight = added load).
   const EXERCISES = [
     { id: 'bench',      name: 'Bench Press',              short: 'Bench',       cat: 'chest',     kind: 'load', std: 'bench', star: true, aka: ['flat bench', 'barbell bench'] },
-    { id: 'incline',    name: 'Incline Bench Press',      short: 'Incline',     cat: 'chest',     kind: 'load', std: 'incline', aka: ['incline barbell'] },
+    { id: 'incline',    name: 'Incline Bench Press',      short: 'Incline',     cat: 'chest',     kind: 'load', std: 'incline', aka: ['incline barbell', 'incline smith', 'incline smith machine bench press', 'smith incline press'] },
     { id: 'dbbench',    name: 'Dumbbell Bench Press',     short: 'DB Bench',    cat: 'chest',     kind: 'db',   std: 'dbbench', aka: ['db bench', 'dumbbell press'] },
     { id: 'inclinedb',  name: 'Incline Dumbbell Press',   short: 'Incline DB',  cat: 'chest',     kind: 'db',   std: 'inclinedb', aka: ['incline db'] },
     { id: 'dip',        name: 'Dip',                      short: 'Dip',         cat: 'chest',     kind: 'bw',   std: 'dip', aka: ['dips', 'chest dip', 'tricep dip'] },
